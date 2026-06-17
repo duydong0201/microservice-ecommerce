@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2, Zap, Star, TrendingUp, Package } from "lucide-react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import ProductCard from "../components/ProductCard";
@@ -10,288 +10,307 @@ import { useCatalog } from "../hooks/useCatalog";
 import { useAuth } from "../context/AuthContext";
 import { getRecommendations } from "../api/recommendations";
 
-const PLACEHOLDER_IMAGE = "https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=600&q=80";
+const PH = "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=600&q=80";
 
-/** Map recommendation item to product-like shape for ProductCard */
-function recommendationToProduct(r) {
+function recToProduct(r) {
   return {
-    id: r.product_id,
-    title: r.title,
-    brand: r.brand || "",
-    author: r.brand || "",
-    price: r.price != null ? Number(r.price) : null,
-    image: r.cover_image || PLACEHOLDER_IMAGE,
-    category_id: r.category_id,
+    id: r.product_id, title: r.title, brand: r.brand || "",
+    author: r.brand || "", price: r.price != null ? Number(r.price) : null,
+    image: r.cover_image || PH, category_id: r.category_id,
     product_type: r.product_type || "BOOK",
   };
+}
+
+/* ── Section heading ── */
+function SectionHead({ title, sub, linkTo, linkLabel }) {
+  return (
+    <div className="flex items-end justify-between mb-6">
+      <div>
+        <h2 className="font-serif text-2xl font-semibold text-white">{title}</h2>
+        {sub && <p className="text-sm mt-0.5" style={{color:"var(--t2)"}}>{sub}</p>}
+      </div>
+      {linkTo && (
+        <Link to={linkTo}
+          className="text-sm font-medium flex items-center gap-1 transition-colors"
+          style={{color:"var(--em-light)"}}
+          onMouseEnter={e=>e.currentTarget.style.color="var(--em)"}
+          onMouseLeave={e=>e.currentTarget.style.color="var(--em-light)"}>
+          {linkLabel??"View All"} <ArrowRight size={14}/>
+        </Link>
+      )}
+    </div>
+  );
 }
 
 export default function HomePage() {
   const [activeCategory, setActiveCategory] = useState("all");
   const { user, isAuthenticated } = useAuth();
-  const [recommendedProducts, setRecommendedProducts] = useState([]);
-  const [recommendationsLoading, setRecommendationsLoading] = useState(true);
+  const [recs,    setRecs]    = useState([]);
+  const [recsLd,  setRecsLd]  = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    setRecommendationsLoading(true);
-    const customerId = isAuthenticated && user?.id && user?.role === "customer" ? user.id : 0;
-    getRecommendations(customerId, { limit: 8 })
-      .then((data) => {
-        if (!cancelled && data.recommendations?.length) {
-          setRecommendedProducts(data.recommendations.map(recommendationToProduct));
-        }
-      })
-      .catch(() => { if (!cancelled) setRecommendedProducts([]); })
-      .finally(() => { if (!cancelled) setRecommendationsLoading(false); });
+    setRecsLd(true);
+    const cid = isAuthenticated && user?.id && user?.role === "customer" ? user.id : 0;
+    getRecommendations(cid, { limit: 8 })
+      .then(d => { if (!cancelled && d.recommendations?.length) setRecs(d.recommendations.map(recToProduct)); })
+      .catch(() => { if (!cancelled) setRecs([]); })
+      .finally(() => { if (!cancelled) setRecsLd(false); });
     return () => { cancelled = true; };
   }, [isAuthenticated, user?.id, user?.role]);
 
-  const { results: products, loading, error } = useProducts({
-    page_size: 50,
-    ...(activeCategory !== "all" ? { category_id: activeCategory } : {}),
-  });
+  const { results: products, loading, error } = useProducts({ page_size: 50,
+    ...(activeCategory !== "all" ? { category_id: activeCategory } : {}) });
   const { categories } = useCatalog();
+  const cats = categories.length > 0 ? categories : [{ id:"all", name:"All", slug:"all" }];
 
-  const safeCategories = categories.length > 0 ? categories : [{ id: "all", name: "All", slug: "all" }];
-
-  const displayedProducts = useMemo(() => {
-    if (activeCategory === "all") return products.filter((p) => p.isNew).slice(0, 6);
-    return products.filter((p) => String(p.category_id) === String(activeCategory)).slice(0, 6);
+  const displayed = useMemo(() => {
+    if (activeCategory === "all") return products.slice(0, 8);
+    return products.filter(p => String(p.category_id) === String(activeCategory)).slice(0, 8);
   }, [products, activeCategory]);
 
-  const editorialPicks = useMemo(() => {
-    if (products.length < 2) return [];
-    return [
-      { label: "This Week's Editor Pick", product: products[0], accent: "from-amber-50 to-orange-100" },
-      { label: "Staff Favourite", product: products[1], accent: "from-slate-50 to-gray-100" },
-    ];
-  }, [products]);
+  const topPicks = useMemo(() => products.slice(0, 4), [products]);
+
+  /* ── stat boxes ── */
+  const stats = [
+    { icon: Package,    num:"100.000+", label:"Products"         },
+    { icon: Star,       num:"4.8/5",    label:"Average Rating"   },
+    { icon: TrendingUp, num:"500.000+", label:"Orders/Month"     },
+    { icon: Zap,        num:"<24h",     label:"Fast Shipping"    },
+  ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-stone-50">
+    <div className="min-h-screen flex flex-col" style={{background:"var(--bg)"}}>
       <Navbar />
 
       <main className="flex-1">
-        {/* ── Hero ──────────────────────────────────────────────────────── */}
-        <section className="text-center px-4 pt-14 pb-10 animate-fade-up">
-          <p className="text-xs font-medium tracking-[0.2em] uppercase text-gray-400 mb-5">
-            Thoughtfully Curated
-          </p>
-          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-medium text-gray-900 max-w-2xl mx-auto leading-tight">
-            Discover products for{" "}
-            <em className="not-italic text-gray-500">every need.</em>
-          </h1>
-          <p className="mt-5 text-gray-500 text-base max-w-md mx-auto leading-relaxed">
-            Explorations into quality products, curated collections, and the art of
-            thoughtful shopping.
-          </p>
-          <div className="flex items-center justify-center gap-3 mt-7">
-            <Link to="/category/all" className="btn-primary">
-              Browse all products
-            </Link>
-            {safeCategories[1] && (
-              <Link to={`/category/${safeCategories[1].id}`} className="btn-outline">
-                {safeCategories[1].name}
-              </Link>
-            )}
+
+        {/* ── Hero banner ── */}
+        <section className="animate-fade-up" style={{background:"linear-gradient(135deg,#0d1a14 0%,#0f1117 60%,#111827 100%)"}}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 md:py-20">
+            <div className="grid md:grid-cols-2 gap-10 items-center">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-5 text-xs font-semibold"
+                     style={{background:"rgba(16,185,129,0.15)", border:"1px solid rgba(16,185,129,0.30)", color:"var(--em-light)"}}>
+                  <Zap size={12}/> Flash Sale · Save up to 70%
+                </div>
+                <h1 className="font-serif text-4xl sm:text-5xl font-bold text-white leading-tight mb-4">
+                  Leading E-Commerce<br/>
+                  <span style={{color:"var(--em-light)"}}>Platform</span>
+                </h1>
+                <p className="text-base mb-8 leading-relaxed" style={{color:"var(--t2)"}}>
+                  Over 100,000 products from thousands of sellers. AI-powered personalized recommendations, fast nationwide delivery.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <Link to="/category/all" className="btn-primary px-7 py-3 text-base rounded-xl">
+                    Shop Now
+                  </Link>
+                  <Link to="/category/all" className="btn-outline px-6 py-3 text-base rounded-xl">
+                    Explore Products
+                  </Link>
+                </div>
+              </div>
+
+              {/* Featured books visual */}
+              <div className="hidden md:flex gap-4 justify-end">
+                {products.slice(0,3).map((p,i)=>(
+                  <Link key={p.id} to={`/product/${p.id}`}
+                    className="card-dark rounded-2xl overflow-hidden group transition-all"
+                    style={{width:"130px", transform:`translateY(${i===1?"0":i===0?"-12px":"12px"})`}}>
+                    <img src={p.image||PH} alt={p.title}
+                         className="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-300"/>
+                    <div className="p-2.5">
+                      <p className="text-xs font-semibold text-white truncate">{p.title}</p>
+                      <p className="text-xs mt-0.5" style={{color:"var(--em-light)"}}>
+                        {p.price ? `${p.price.toLocaleString("vi-VN")}đ` : ""}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* ── Recommended for you / Popular picks ─────────────────────── */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-fade-up animate-delay-1">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="font-serif text-2xl font-medium">
-              {isAuthenticated && user?.role === "customer"
-                ? "Recommended for you"
-                : "Popular picks"}
-            </h2>
-            <Link
-              to="/category/all"
-              className="text-sm text-gray-500 hover:text-gray-900 flex items-center gap-1 transition-colors"
-            >
-              View all <ArrowRight size={13} />
-            </Link>
-          </div>
-          {recommendationsLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 size={28} className="animate-spin text-gray-400" />
-            </div>
-          ) : recommendedProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-x-4 gap-y-8">
-              {recommendedProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
+        {/* ── Stats bar ── */}
+        <div style={{background:"var(--bg2)", borderTop:"1px solid var(--bdr)", borderBottom:"1px solid var(--bdr)"}}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+              {stats.map(({icon:Icon,num,label})=>(
+                <div key={label} className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                       style={{background:"rgba(16,185,129,0.12)",border:"1px solid rgba(16,185,129,0.20)"}}>
+                    <Icon size={18} style={{color:"var(--em-light)"}}/>
+                  </div>
+                  <div>
+                    <p className="text-base font-bold text-white">{num}</p>
+                    <p className="text-xs" style={{color:"var(--t3)"}}>{label}</p>
+                  </div>
+                </div>
               ))}
             </div>
+          </div>
+        </div>
+
+        {/* ── AI Recommendations ── */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 animate-fade-up animate-delay-1">
+          <SectionHead
+            title={isAuthenticated && user?.role==="customer" ? "Personalized for You" : "Popular Products"}
+            sub="Curated by AI"
+            linkTo="/category/all"
+          />
+          {recsLd ? (
+            <div className="flex justify-center py-12">
+              <Loader2 size={28} className="animate-spin" style={{color:"var(--em)"}}/>
+            </div>
+          ) : recs.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
+              {recs.map(p => <ProductCard key={p.id} product={p}/>)}
+            </div>
           ) : (
-            <p className="text-center py-8 text-gray-400 text-sm">
-              {isAuthenticated && user?.role === "customer"
-                ? "Mua thêm sản phẩm để nhận gợi ý cá nhân."
-                : "Chưa có dữ liệu gợi ý. Hãy khám phá danh mục sản phẩm."}
+            <p className="text-center py-8 text-sm" style={{color:"var(--t3)"}}>
+              {isAuthenticated && user?.role==="customer"
+                ? "Purchase more products to get personalized recommendations."
+                : "No recommendations available yet."}
             </p>
           )}
         </section>
 
-        {/* ── Category Filter + Grid ─────────────────────────────────── */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 animate-fade-up animate-delay-2">
+        {/* ── Promo banner ── */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10 animate-fade-up animate-delay-2">
+          <div className="rounded-2xl p-8 flex flex-col sm:flex-row items-center justify-between gap-6"
+               style={{background:"linear-gradient(135deg,rgba(16,185,129,0.20) 0%,rgba(13,148,136,0.12) 100%)",
+                       border:"1px solid rgba(16,185,129,0.25)"}}>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{color:"var(--em-light)"}}>Special Offer</p>
+              <h3 className="font-serif text-2xl font-bold text-white">Buy 3 Get 50% Off — Fashion & Home</h3>
+              <p className="text-sm mt-1" style={{color:"var(--t2)"}}>Valid until end of month. Choose any 3 products in the same category, automatically get 50% off.</p>
+            </div>
+            <Link to="/category/all" className="btn-primary px-8 py-3 rounded-xl shrink-0">
+              Shop Now
+            </Link>
+          </div>
+        </section>
+
+        {/* ── Browse by category + grid ── */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-14 animate-fade-up animate-delay-3">
           {error && (
-            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
-              Không thể tải dữ liệu. Kiểm tra backend đã chạy chưa (docker compose up).
+            <div className="mb-6 p-4 rounded-xl text-sm"
+                 style={{background:"rgba(245,158,11,0.10)",border:"1px solid rgba(245,158,11,0.25)",color:"var(--amb-light)"}}>
+              Unable to load data. Please check if backend is running.
             </div>
           )}
-          <div className="flex items-center justify-between mb-8">
-            <CategoryFilter
-              activeCategory={activeCategory}
-              onSelect={setActiveCategory}
-              categories={safeCategories}
-            />
+
+          <SectionHead title="Explore Products by Category" linkTo="/category/all"/>
+
+          {/* Category pills */}
+          <div className="flex flex-wrap gap-2 mb-8">
+            <CategoryFilter activeCategory={activeCategory} onSelect={setActiveCategory} categories={cats}/>
           </div>
 
+          {/* Grid */}
           {loading ? (
             <div className="flex justify-center py-16">
-              <Loader2 size={32} className="animate-spin text-gray-400" />
+              <Loader2 size={32} className="animate-spin" style={{color:"var(--em)"}}/>
             </div>
-          ) : displayedProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-x-5 gap-y-10">
-              {displayedProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
+          ) : displayed.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-8 gap-4">
+              {displayed.map(p => <ProductCard key={p.id} product={p}/>)}
             </div>
           ) : (
-            <div className="text-center py-20 text-gray-400">
-              <p className="text-base">No products in this category yet.</p>
-              <button
-                onClick={() => setActiveCategory("all")}
-                className="mt-4 text-sm text-gray-600 underline underline-offset-2"
-              >
-                Show all
+            <div className="text-center py-20" style={{color:"var(--t3)"}}>
+              <p>No products in this category.</p>
+              <button onClick={()=>setActiveCategory("all")}
+                className="mt-4 text-sm transition-colors"
+                style={{color:"var(--em-light)"}}
+                onMouseEnter={e=>e.currentTarget.style.color="var(--em)"}
+                onMouseLeave={e=>e.currentTarget.style.color="var(--em-light)"}>
+                View All Products
               </button>
             </div>
           )}
 
-          <div className="mt-12 text-center">
-            <Link
-              to={`/category/${activeCategory}`}
-              className="inline-flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900 border-b border-gray-300 pb-0.5 hover:border-gray-900 transition-colors"
-            >
-              See all
-              {activeCategory !== "all"
-                ? ` ${safeCategories.find((c) => c.id === activeCategory)?.name ?? ""}`
-                : " products"}
-              <ArrowRight size={14} />
+          <div className="mt-10 text-center">
+            <Link to={`/category/${activeCategory}`}
+              className="inline-flex items-center gap-2 text-sm font-semibold px-6 py-3 rounded-xl transition-all"
+              style={{border:"1px solid rgba(16,185,129,0.30)",color:"var(--em-light)"}}
+              onMouseEnter={e=>{e.currentTarget.style.background="rgba(16,185,129,0.10)";e.currentTarget.style.borderColor="var(--em)";}}
+              onMouseLeave={e=>{e.currentTarget.style.background="transparent";e.currentTarget.style.borderColor="rgba(16,185,129,0.30)";}}>
+              View More Products <ArrowRight size={15}/>
             </Link>
           </div>
         </section>
 
-        {/* ── Editorial Picks Banner ─────────────────────────────────── */}
-        <section className="border-t border-gray-200 bg-white animate-fade-up animate-delay-3">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="font-serif text-2xl font-medium">
-                Editorial Picks
-              </h2>
-              <Link
-                to="/category/all"
-                className="text-sm text-gray-500 hover:text-gray-900 flex items-center gap-1 transition-colors"
-              >
-                View all <ArrowRight size={13} />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {editorialPicks.map((pick) => {
-                const product = pick.product;
-                if (!product) return null;
-                return (
-                  <Link
-                    key={product.id}
-                    to={`/product/${product.id}`}
-                    className={`group relative overflow-hidden rounded-2xl bg-gradient-to-br ${pick.accent} p-8 flex gap-6 hover:shadow-md transition-shadow`}
-                  >
-                    <img
-                      src={product.image}
-                      alt={product.title}
-                      className="w-24 h-32 object-cover rounded-sm shadow-md shrink-0 group-hover:shadow-lg transition-shadow"
-                    />
-                    <div className="flex flex-col justify-center">
-                      <span className="text-xs font-semibold tracking-widest uppercase text-gray-400 mb-2">
-                        {pick.label}
-                      </span>
-                      <h3 className="font-serif text-xl font-semibold text-gray-900 leading-tight">
-                        {product.title}
-                      </h3>
-                      <p className="text-sm text-gray-500 mt-1">{product.brand || product.author}</p>
-                      <p className="mt-3 text-sm font-semibold text-gray-900">
-                        ${product.price?.toFixed(2)}
-                      </p>
+        {/* ── Top Picks ── */}
+        {topPicks.length > 0 && (
+          <section className="animate-fade-up animate-delay-4"
+                   style={{background:"var(--bg2)",borderTop:"1px solid var(--bdr)",borderBottom:"1px solid var(--bdr)"}}>
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+              <SectionHead title="Featured Products" sub="Top-loved items" linkTo="/category/all"/>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {topPicks.map((p,i)=>(
+                  <Link key={p.id} to={`/product/${p.id}`}
+                    className="card-dark rounded-2xl overflow-hidden flex flex-col group">
+                    <div className="relative overflow-hidden" style={{height:"200px"}}>
+                      <img src={p.image||PH} alt={p.title}
+                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"/>
+                      {i===0&&(
+                        <span className="absolute top-3 left-3 px-2 py-0.5 text-xs font-bold rounded-full"
+                              style={{background:"var(--em)",color:"#fff"}}>
+                          #1 Best Seller
+                        </span>
+                      )}
                     </div>
-                    <ArrowRight
-                      size={16}
-                      className="absolute top-5 right-5 text-gray-400 group-hover:text-gray-700 group-hover:translate-x-0.5 transition-all"
-                    />
+                    <div className="p-4 flex-1 flex flex-col">
+                      <p className="text-xs mb-1" style={{color:"var(--t3)"}}>{p.brand||"Brand"}</p>
+                      <h3 className="text-sm font-semibold text-white leading-snug mb-2 line-clamp-2">{p.title}</h3>
+                      <div className="mt-auto flex items-center justify-between">
+                        <p className="text-base font-bold" style={{color:"var(--em-light)"}}>
+                          {p.price ? `${p.price.toLocaleString("vi-VN")}đ` : "Contact us"}
+                        </p>
+                        <div className="flex items-center gap-1">
+                          <Star size={11} fill="currentColor" style={{color:"var(--amb-light)"}}/>
+                          <span className="text-xs" style={{color:"var(--t2)"}}>4.{8-i}</span>
+                        </div>
+                      </div>
+                    </div>
                   </Link>
-                );
-              })}
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
-        {/* ── All Categories Strip ───────────────────────────────────── */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 animate-fade-up animate-delay-4">
-          <h2 className="font-serif text-2xl font-medium mb-8">
-            Browse by Category
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-            {safeCategories.slice(1).map((cat) => (
-              <Link
-                key={cat.id}
-                to={`/category/${cat.id}`}
-                className="group flex flex-col items-center justify-center gap-2 p-5 bg-white rounded-xl border border-gray-100 hover:border-gray-300 hover:shadow-sm transition-all text-center"
-              >
-                <div className="w-10 h-10 rounded-full bg-gray-50 group-hover:bg-gray-900 flex items-center justify-center transition-colors">
-                  <span className="text-gray-500 group-hover:text-white transition-colors text-sm">
-                    {(cat.name || cat.label || "").charAt(0)}
-                  </span>
-                </div>
-                <span className="text-xs font-medium text-gray-700 leading-tight">
-                  {cat.name}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        {/* ── Newsletter ─────────────────────────────────────────────── */}
-        <section className="bg-gray-950 text-white animate-fade-up animate-delay-5">
+        {/* ── Newsletter ── */}
+        <section className="animate-fade-up animate-delay-5">
           <div className="max-w-2xl mx-auto px-4 py-20 text-center">
-            <p className="text-xs tracking-widest uppercase text-gray-500 mb-4">
-              Newsletter
-            </p>
-            <h2 className="font-serif text-3xl font-medium mb-4">
-              New products, every week.
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-5 text-xs font-semibold"
+                 style={{background:"rgba(16,185,129,0.12)",border:"1px solid rgba(16,185,129,0.25)",color:"var(--em-light)"}}>
+              📬 Subscribe to Our Newsletter
+            </div>
+            <h2 className="font-serif text-3xl font-bold text-white mb-3">
+              Hot Products Every Week
             </h2>
-            <p className="text-gray-400 text-sm mb-8 leading-relaxed">
-              Stay in the loop on new arrivals, curated recommendations, and
-              conversations with the brands we love.
+            <p className="text-sm mb-8 leading-relaxed" style={{color:"var(--t2)"}}>
+              Get notifications of new products, exclusive deals and personalized recommendations every week from our AI.
             </p>
-            <form
-              onSubmit={(e) => e.preventDefault()}
-              className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto"
-            >
-              <input
-                type="email"
-                placeholder="your@email.com"
-                className="flex-1 px-4 py-3 rounded-full bg-gray-900 border border-gray-800 text-white placeholder-gray-600 text-sm outline-none focus:border-gray-600 transition-colors"
-              />
-              <button type="submit" className="btn-primary shrink-0 py-3 px-6">
+            <form onSubmit={e=>e.preventDefault()}
+                  className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
+              <input type="email" placeholder="email@example.com"
+                className="flex-1 px-4 py-3 rounded-xl text-sm outline-none text-white"
+                style={{background:"var(--bg3)",border:"1px solid var(--bdr)",caretColor:"var(--em)"}}
+                onFocus={e=>e.target.style.borderColor="var(--em)"}
+                onBlur={e=>e.target.style.borderColor="var(--bdr)"}/>
+              <button type="submit" className="btn-primary shrink-0 px-6 py-3 rounded-xl">
                 Subscribe
               </button>
             </form>
           </div>
         </section>
+
       </main>
 
-      <Footer />
+      <Footer/>
     </div>
   );
 }

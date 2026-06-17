@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Eye, EyeOff, BookMarked, ArrowRight, AlertCircle, Loader2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -10,6 +11,7 @@ const DECORATIVE_BOOKS = [
 ];
 
 export default function LoginPage() {
+  const { t } = useTranslation();
   const { login, loading, error, clearError, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,9 +33,9 @@ export default function LoginPage() {
 
   const validate = () => {
     const errs = {};
-    if (!form.email) errs.email = "Email is required.";
+    if (!form.email) errs.email = t("auth.email") + " " + t("common.error").toLowerCase();
     else if (!/\S+@\S+\.\S+/.test(form.email)) errs.email = "Enter a valid email.";
-    if (!form.password) errs.password = "Password is required.";
+    if (!form.password) errs.password = t("auth.password") + " " + t("common.error").toLowerCase();
     return errs;
   };
 
@@ -67,21 +69,20 @@ export default function LoginPage() {
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2 text-white relative z-10">
           <BookMarked size={22} strokeWidth={1.8} />
-          <span className="font-serif text-lg">Bookstore</span>
+          <span className="font-serif text-lg">ShopZone</span>
         </Link>
 
         {/* Center copy */}
         <div className="relative z-10">
           <p className="text-xs tracking-[0.25em] uppercase text-gray-500 mb-5">
-            Welcome back
+            {t("auth.login_title")}
           </p>
           <h2 className="font-serif text-4xl xl:text-5xl text-white font-medium leading-tight">
             Your next great<br />
-            <em className="not-italic text-gray-400">read awaits.</em>
+            <em className="not-italic text-gray-400">purchase awaits.</em>
           </h2>
           <p className="mt-5 text-gray-500 text-sm leading-relaxed max-w-xs">
-            Sign in to access your cart, order history, and personalised
-            recommendations.
+            {t("auth.login_subtitle")}
           </p>
 
           {/* Decorative book stack */}
@@ -113,7 +114,7 @@ export default function LoginPage() {
         <div className="lg:hidden mb-10">
           <Link to="/" className="flex items-center gap-2 text-gray-900">
             <BookMarked size={22} strokeWidth={1.8} />
-            <span className="font-serif text-lg">Bookstore</span>
+            <span className="font-serif text-lg">ShopZone</span>
           </Link>
         </div>
 
@@ -121,15 +122,15 @@ export default function LoginPage() {
           {/* Heading */}
           <div className="mb-8">
             <h1 className="font-serif text-3xl font-medium text-gray-900">
-              Sign in
+              {t("auth.login_button")}
             </h1>
             <p className="text-gray-500 text-sm mt-2">
-              New here?{" "}
+              {t("auth.no_account")}{" "}
               <Link
                 to="/register"
                 className="text-gray-900 font-medium underline underline-offset-2 hover:text-gray-600 transition-colors"
               >
-                Create an account
+                {t("auth.register_here")}
               </Link>
             </p>
           </div>
@@ -146,7 +147,7 @@ export default function LoginPage() {
             {/* Email */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Email address
+                {t("auth.email")}
               </label>
               <input
                 type="email"
@@ -169,13 +170,13 @@ export default function LoginPage() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-sm font-medium text-gray-700">
-                  Password
+                  {t("auth.password")}
                 </label>
                 <button
                   type="button"
                   className="text-xs text-gray-400 hover:text-gray-700 transition-colors"
                 >
-                  Forgot password?
+                  {t("auth.forgot_password")}
                 </button>
               </div>
               <div className="relative">
@@ -214,11 +215,11 @@ export default function LoginPage() {
               {loading ? (
                 <>
                   <Loader2 size={16} className="animate-spin" />
-                  Signing in…
+                  {t("common.loading")}
                 </>
               ) : (
                 <>
-                  Sign in
+                  {t("auth.login_button")}
                   <ArrowRight size={15} />
                 </>
               )}

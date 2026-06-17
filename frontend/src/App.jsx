@@ -17,6 +17,7 @@ import AdminStaffPage from "./pages/AdminStaffPage";
 import AdminUsersPage from "./pages/AdminUsersPage";
 import AdminAnalyticsPage from "./pages/AdminAnalyticsPage";
 import ChatWidget from "./components/ChatWidget";
+import "./i18n";
 
 export default function App() {
   return (

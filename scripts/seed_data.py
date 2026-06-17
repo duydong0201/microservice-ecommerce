@@ -327,6 +327,28 @@ def run_exec(service: str, cmd: str, timeout: int = 120) -> bool:
         return False
 
 
+def run_exec_output(service: str, cmd: str, timeout: int = 120) -> str:
+    """Run command in Docker Compose service and return stdout."""
+    full_cmd = [
+        "docker", "compose", "exec", "-T", service,
+        "python", "manage.py", "shell", "-c", cmd
+    ]
+    try:
+        result = subprocess.run(
+            full_cmd,
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        if result.returncode != 0:
+            return ""
+        return result.stdout
+    except Exception:
+        return ""
+
+
+
 def seed_products():
     print("2. Seeding products...")
     products_data = []
@@ -437,11 +459,21 @@ print("Batch done; total customers:", Customer.objects.count())
 def seed_orders():
     nc = NUM_SAMPLE_CUSTOMERS
     print(f"6. Creating sample orders for {nc} customers (may take a few minutes)…")
-    products_mini = [
-        {"id": i + 1, "title": p["title"], "price": p["price"]}
-        for i, p in enumerate(SAMPLE_PRODUCTS)
-    ]
-    products_json = json.dumps(products_mini)
+    
+    query_cmd = "import json; from products.models import Product; print(json.dumps([{'id': p.id, 'title': p.title, 'price': float(p.price)} for p in Product.objects.all()]))"
+    products_output = run_exec_output("product-service", query_cmd)
+    if not products_output:
+        print("  Error: Could not retrieve products from product-service to seed orders.")
+        return False
+        
+    try:
+        start = products_output.find('[')
+        end = products_output.rfind(']') + 1
+        products_json = products_output[start:end]
+        json.loads(products_json)
+    except Exception as e:
+        print(f"  Error parsing products output: {e}. Output was: {products_output}")
+        return False
 
     code = f"""
 from orders.models import Order, OrderItem
@@ -505,12 +537,12 @@ def main():
     print("Ensure Docker Compose is running: docker compose up -d")
     print()
     print(
-        "Tip — xóa hết dữ liệu DB Docker rồi seed lại từ đầu (dev): "
+        "Tip -- clear docker DB data and seed from scratch (dev): "
         "docker compose down -v && docker compose up -d"
     )
     print(
-        "      Sau đó chạy lại script này. Neo4j không nằm trong Postgres: "
-        "POST http://localhost:8000/api/graph-rag/sync/ (hoặc xóa graph trong Neo4j Browser)."
+        "      Then run this script. Neo4j is not in Postgres: "
+        "POST http://localhost:8000/api/graph-rag/sync/ (or clear graph in Neo4j Browser)."
     )
     print()
 
